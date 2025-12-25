@@ -10,6 +10,9 @@ export const OPENROUTER_MODELS = [
   "openai/gpt-5.1-codex",
   "qwen/qwen3-vl-235b-a22b-instruct",
   "openrouter/polaris-alpha",
+  "deepseek/deepseek-chat",
+  "deepseek/deepseek-reasoner",
+  "anthropic/claude-sonnet-4",
   "custom",
 ] as const;
 
@@ -48,6 +51,14 @@ export interface ClaudishConfig {
 
   // Local model optimizations
   summarizeTools?: boolean; // Summarize tool descriptions to reduce prompt size for local models
+
+  // Smart routing
+  smartRouter?: boolean;             // Enable smart routing (LLM decides which model to use)
+  smartRouterModel?: string;         // Model used for classification (fast/cheap model)
+  smartModelSimple?: string;         // Model for simple tasks (file reading, search)
+  smartModelMedium?: string;         // Model for medium tasks (small edits)
+  smartModelComplex?: string;        // Model for complex tasks (new features, architecture)
+  smartModelReasoning?: string;      // Model for reasoning tasks (analysis, decisions)
 }
 
 // Anthropic API Types

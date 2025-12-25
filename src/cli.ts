@@ -204,6 +204,29 @@ export async function parseArgs(args: string[]): Promise<ClaudishConfig> {
     } else if (arg === "--summarize-tools") {
       // Summarize tool descriptions to reduce prompt size for local models
       config.summarizeTools = true;
+    } else if (arg === "--smart-router" || arg === "--smart") {
+      // Enable smart routing (LLM decides which model to use)
+      config.smartRouter = true;
+    } else if (arg === "--smart-router-model") {
+      // Model used for classification
+      const val = args[++i];
+      if (val) config.smartRouterModel = val;
+    } else if (arg === "--smart-simple") {
+      // Model for simple tasks
+      const val = args[++i];
+      if (val) config.smartModelSimple = val;
+    } else if (arg === "--smart-medium") {
+      // Model for medium tasks
+      const val = args[++i];
+      if (val) config.smartModelMedium = val;
+    } else if (arg === "--smart-complex") {
+      // Model for complex tasks
+      const val = args[++i];
+      if (val) config.smartModelComplex = val;
+    } else if (arg === "--smart-reasoning") {
+      // Model for reasoning tasks
+      const val = args[++i];
+      if (val) config.smartModelReasoning = val;
     } else {
       // All remaining args go to claude CLI
       config.claudeArgs = args.slice(i);
@@ -951,6 +974,14 @@ MODEL MAPPING (per-role override):
   --model-haiku <model>    Model for Haiku role (fast tasks, background)
   --model-subagent <model> Model for sub-agents (Task tool)
 
+SMART ROUTING (LLM decides which model to use):
+  --smart-router           Enable smart routing (uses an LLM to classify tasks)
+  --smart-router-model <m> Model for task classification (default: deepseek/deepseek-chat)
+  --smart-simple <model>   Model for simple tasks (file reading, search)
+  --smart-medium <model>   Model for medium tasks (small edits, simple refactoring)
+  --smart-complex <model>  Model for complex tasks (new features, architecture)
+  --smart-reasoning <model> Model for reasoning tasks (analysis, decisions)
+
 CUSTOM MODELS:
   Claudish accepts ANY valid OpenRouter model ID, even if not in --list-models
   Example: claudish --model your_provider/custom-model-123 "task"
@@ -1042,6 +1073,17 @@ EXAMPLES:
 
   # Verbose mode in single-shot (show [claudish] logs)
   claudish --verbose "analyze code structure"
+
+SMART ROUTING (auto-select model based on task complexity):
+  # Enable smart routing - LLM classifies each request and picks the best model
+  claudish --smart-router
+
+  # Smart routing with custom models per task type
+  claudish --smart-router \\
+    --smart-simple deepseek/deepseek-chat \\
+    --smart-medium x-ai/grok-3-mini \\
+    --smart-complex anthropic/claude-sonnet-4 \\
+    --smart-reasoning deepseek/deepseek-reasoner
 
 LOCAL MODELS (Ollama, LM Studio, vLLM):
   # Use local Ollama model (prefix syntax)

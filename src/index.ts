@@ -89,17 +89,26 @@ async function runCli() {
     }
 
     // Show interactive model selector ONLY in interactive mode when model not specified
-    if (cliConfig.interactive && !cliConfig.monitor && !cliConfig.model) {
+    // Skip if smart router is enabled (it will auto-select models)
+    if (cliConfig.interactive && !cliConfig.monitor && !cliConfig.model && !cliConfig.smartRouter) {
       cliConfig.model = await selectModel({ freeOnly: cliConfig.freeOnly });
       console.log(""); // Empty line after selection
     }
 
     // In non-interactive mode, model must be specified (via --model flag or CLAUDISH_MODEL env var)
-    if (!cliConfig.interactive && !cliConfig.monitor && !cliConfig.model) {
+    // Exception: smart router mode doesn't require a model since it auto-selects
+    if (!cliConfig.interactive && !cliConfig.monitor && !cliConfig.model && !cliConfig.smartRouter) {
       console.error("Error: Model must be specified in non-interactive mode");
       console.error("Use --model <model> flag or set CLAUDISH_MODEL environment variable");
+      console.error("Or use --smart-router for automatic model selection");
       console.error("Try: claudish --list-models");
       process.exit(1);
+    }
+
+    // If smart router is enabled without a model, use a placeholder
+    // The smart router will override this with the appropriate model
+    if (cliConfig.smartRouter && !cliConfig.model) {
+      cliConfig.model = "smart-router-auto"; // Placeholder, will be overridden
     }
 
     // Read prompt from stdin if --stdin flag is set
@@ -130,6 +139,16 @@ async function runCli() {
       },
       {
         summarizeTools: cliConfig.summarizeTools,
+        smartRouter: cliConfig.smartRouter ? {
+          enabled: true,
+          routerModel: cliConfig.smartRouterModel,
+          models: {
+            simple: cliConfig.smartModelSimple,
+            medium: cliConfig.smartModelMedium,
+            complex: cliConfig.smartModelComplex,
+            reasoning: cliConfig.smartModelReasoning,
+          }
+        } : undefined,
       }
     );
 

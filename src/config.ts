@@ -12,46 +12,64 @@ export const MODEL_INFO: Record<
   { name: string; description: string; priority: number; provider: string }
 > = {
   "x-ai/grok-code-fast-1": {
-    name: "Ultra-fast coding",
-    description: "Ultra-fast coding",
+    name: "Grok Code Fast 1",
+    description: "Grok Code Fast 1",
     priority: 1,
     provider: "xAI",
   },
   "minimax/minimax-m2": {
-    name: "Compact high-efficiency",
-    description: "Compact high-efficiency",
+    name: "MiniMax M2",
+    description: "MiniMax M2",
     priority: 2,
     provider: "MiniMax",
   },
   "google/gemini-2.5-flash": {
-    name: "Advanced reasoning + vision",
-    description: "Advanced reasoning + vision",
-    priority: 6,
+    name: "Gemini 2.5 Flash",
+    description: "Gemini 2.5 Flash",
+    priority: 3,
     provider: "Google",
   },
   "openai/gpt-5": {
-    name: "Most advanced reasoning",
-    description: "Most advanced reasoning",
+    name: "GPT-5",
+    description: "GPT-5",
     priority: 4,
     provider: "OpenAI",
   },
   "openai/gpt-5.1-codex": {
-    name: "Specialized for software engineering",
-    description: "Specialized for software engineering",
+    name: "GPT-5.1 Codex",
+    description: "GPT-5.1 Codex",
     priority: 5,
     provider: "OpenAI",
   },
   "qwen/qwen3-vl-235b-a22b-instruct": {
-    name: "Multimodal with OCR",
-    description: "Multimodal with OCR",
-    priority: 7,
+    name: "Qwen3 VL 235B",
+    description: "Qwen3 VL 235B",
+    priority: 6,
     provider: "Alibaba",
   },
   "openrouter/polaris-alpha": {
-    name: "FREE experimental (logs usage)",
-    description: "FREE experimental (logs usage)",
-    priority: 8,
+    name: "Polaris Alpha",
+    description: "Polaris Alpha",
+    priority: 7,
     provider: "OpenRouter",
+  },
+  "deepseek/deepseek-chat": {
+    name: "DeepSeek Chat",
+    description: "DeepSeek Chat",
+    priority: 8,
+    provider: "DeepSeek",
+  },
+  "deepseek/deepseek-reasoner": {
+    name: "DeepSeek Reasoner",
+    description: "DeepSeek Reasoner",
+    priority: 9,
+    provider: "DeepSeek",
+  },
+  "anthropic/claude-sonnet-4": {
+    name: "Claude Sonnet 4",
+    description: "Claude Sonnet 4",
+    priority: 10,
+    provider: "Anthropic",
   },
   "custom": {
     name: "Custom Model",
@@ -79,13 +97,6 @@ export const ENV = {
   ANTHROPIC_DEFAULT_SONNET_MODEL: "ANTHROPIC_DEFAULT_SONNET_MODEL",
   ANTHROPIC_DEFAULT_HAIKU_MODEL: "ANTHROPIC_DEFAULT_HAIKU_MODEL",
   CLAUDE_CODE_SUBAGENT_MODEL: "CLAUDE_CODE_SUBAGENT_MODEL",
-  // Local provider endpoints (OpenAI-compatible)
-  OLLAMA_BASE_URL: "OLLAMA_BASE_URL", // Ollama server (default: http://localhost:11434)
-  OLLAMA_HOST: "OLLAMA_HOST", // Alias for OLLAMA_BASE_URL
-  LMSTUDIO_BASE_URL: "LMSTUDIO_BASE_URL", // LM Studio server (default: http://localhost:1234)
-  VLLM_BASE_URL: "VLLM_BASE_URL", // vLLM server (default: http://localhost:8000)
-  // Local model optimizations
-  CLAUDISH_SUMMARIZE_TOOLS: "CLAUDISH_SUMMARIZE_TOOLS", // Summarize tool descriptions to reduce prompt size
 } as const;
 
 // OpenRouter API Configuration

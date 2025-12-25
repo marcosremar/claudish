@@ -8,9 +8,11 @@ import { OpenRouterHandler } from "./handlers/openrouter-handler.js";
 import { LocalProviderHandler, type LocalProviderOptions } from "./handlers/local-provider-handler.js";
 import type { ModelHandler } from "./handlers/types.js";
 import { resolveProvider, parseUrlModel, createUrlProvider } from "./providers/provider-registry.js";
+import { routeRequest, getDefaultSmartRouterConfig, type SmartRouterConfig, type TaskType } from "./smart-router.js";
 
 export interface ProxyServerOptions {
   summarizeTools?: boolean; // Summarize tool descriptions for local models
+  smartRouter?: Partial<SmartRouterConfig>; // Smart routing configuration
 }
 
 export async function createProxyServer(
@@ -39,6 +41,23 @@ export async function createProxyServer(
   // Local provider options
   const localProviderOptions: LocalProviderOptions = {
     summarizeTools: options.summarizeTools,
+  };
+
+  // Smart router configuration - deep merge to preserve defaults
+  const defaultConfig = getDefaultSmartRouterConfig();
+  const smartRouterConfig: SmartRouterConfig = {
+    ...defaultConfig,
+    enabled: options.smartRouter?.enabled ?? defaultConfig.enabled,
+    routerModel: options.smartRouter?.routerModel || defaultConfig.routerModel,
+    routerApiKey: options.smartRouter?.routerApiKey || openrouterApiKey,
+    models: {
+      simple: options.smartRouter?.models?.simple || defaultConfig.models.simple,
+      medium: options.smartRouter?.models?.medium || defaultConfig.models.medium,
+      complex: options.smartRouter?.models?.complex || defaultConfig.models.complex,
+      reasoning: options.smartRouter?.models?.reasoning || defaultConfig.models.reasoning,
+    },
+    cacheEnabled: options.smartRouter?.cacheEnabled ?? defaultConfig.cacheEnabled,
+    cacheTTL: options.smartRouter?.cacheTTL ?? defaultConfig.cacheTTL,
   };
 
   // Helper to get or create Local Provider handler for a target model
@@ -81,44 +100,74 @@ export async function createProxyServer(
   initHandler(modelMap?.haiku);
   initHandler(modelMap?.subagent);
 
-  const getHandlerForRequest = (requestedModel: string): ModelHandler => {
-      // 1. Monitor Mode Override
-      if (monitorMode) return nativeHandler;
+  // Get handler for a specific target model (internal use)
+  const getHandlerForModel = (target: string): ModelHandler => {
+      // Check for Local Provider (ollama/, lmstudio/, vllm/, or URL)
+      const localHandler = getLocalProviderHandler(target);
+      if (localHandler) return localHandler;
 
-      // 2. Resolve target model based on mappings or defaults
-      let target = model || requestedModel; // Start with global default or request
+      // Native vs OpenRouter Decision
+      // Heuristic: OpenRouter models have "/", Native ones don't.
+      const isNative = !target.includes("/");
+
+      if (isNative) {
+          return nativeHandler;
+      }
+
+      // OpenRouter Handler
+      return getOpenRouterHandler(target);
+  };
+
+  // Main request handler - now async for smart routing
+  const getHandlerForRequest = async (requestedModel: string, body?: any): Promise<{ handler: ModelHandler; taskType?: TaskType; smartRouted: boolean }> => {
+      // 1. Monitor Mode Override
+      if (monitorMode) return { handler: nativeHandler, smartRouted: false };
+
+      // 2. Try smart routing if enabled and body is available
+      if (smartRouterConfig.enabled && body) {
+          try {
+              const routeResult = await routeRequest(body, smartRouterConfig);
+              log(`[Proxy] Smart routing: ${routeResult.taskType} -> ${routeResult.model}${routeResult.cached ? " (cached)" : ""}`);
+              return {
+                  handler: getHandlerForModel(routeResult.model),
+                  taskType: routeResult.taskType,
+                  smartRouted: true
+              };
+          } catch (error) {
+              log(`[Proxy] Smart routing error, falling back to default: ${error}`);
+          }
+      }
+
+      // 3. Fallback: Resolve target model based on mappings or defaults
+      let target = model || requestedModel;
 
       const req = requestedModel.toLowerCase();
       if (modelMap) {
           if (req.includes("opus") && modelMap.opus) target = modelMap.opus;
           else if (req.includes("sonnet") && modelMap.sonnet) target = modelMap.sonnet;
           else if (req.includes("haiku") && modelMap.haiku) target = modelMap.haiku;
-          // Note: We don't verify "subagent" string because we don't know what Claude sends for subagents
-          // unless it's "claude-3-haiku" (which is covered above) or specific.
-          // Assuming Haiku mapping covers subagent unless custom logic added.
       }
 
-      // 3. Check for Local Provider (ollama/, lmstudio/, vllm/, or URL)
-      const localHandler = getLocalProviderHandler(target);
-      if (localHandler) return localHandler;
-
-      // 4. Native vs OpenRouter Decision
-      // Heuristic: OpenRouter models have "/", Native ones don't.
-      const isNative = !target.includes("/");
-
-      if (isNative) {
-          // If we mapped to a native string (unlikely) or passed through
-          return nativeHandler;
-      }
-
-      // 5. OpenRouter Handler
-      return getOpenRouterHandler(target);
+      return { handler: getHandlerForModel(target), smartRouted: false };
   };
 
   const app = new Hono();
   app.use("*", cors());
 
-  app.get("/", (c) => c.json({ status: "ok", message: "Claudish Proxy", config: { mode: monitorMode ? "monitor" : "hybrid", mappings: modelMap } }));
+  app.get("/", (c) => c.json({
+      status: "ok",
+      message: "Claudish Proxy with Smart Router",
+      config: {
+          mode: monitorMode ? "monitor" : "hybrid",
+          mappings: modelMap,
+          smartRouter: {
+              enabled: smartRouterConfig.enabled,
+              routerModel: smartRouterConfig.routerModel,
+              models: smartRouterConfig.models,
+              cacheEnabled: smartRouterConfig.cacheEnabled
+          }
+      }
+  }));
   app.get("/health", (c) => c.json({ status: "ok" }));
 
   // Token counting
@@ -126,7 +175,7 @@ export async function createProxyServer(
       try {
           const body = await c.req.json();
           const reqModel = body.model || "claude-3-opus-20240229";
-          const handler = getHandlerForRequest(reqModel);
+          const { handler } = await getHandlerForRequest(reqModel);
 
           // If native, we just forward. OpenRouter needs estimation.
           if (handler instanceof NativeHandler) {
@@ -146,7 +195,11 @@ export async function createProxyServer(
   app.post("/v1/messages", async (c) => {
       try {
           const body = await c.req.json();
-          const handler = getHandlerForRequest(body.model);
+          const { handler, taskType, smartRouted } = await getHandlerForRequest(body.model, body);
+
+          if (smartRouted && taskType) {
+              log(`[Proxy] Request routed via smart router: ${taskType}`);
+          }
 
           // Route
           return handler.handle(c, body);
